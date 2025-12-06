@@ -1,0 +1,163 @@
+Build a multilingual AI educational assistant called "JNTU EduAssist" for university students with the following specifications:
+
+PROJECT OVERVIEW:
+- Target: JNTU-H university students across all programs (B.Tech, B.Pharmacy, Diploma)
+- Purpose: Help students get answers about their coursework, retrieve study materials, and learn in their preferred language
+- Tech stack: Python, Gradio UI, sentence-transformers for embeddings, ChromaDB for vector storage, Google Translate API for translation
+
+CORE FEATURES:
+
+1. COURSE SELECTION INTERFACE:
+- Dropdown menus for: Degree Type (B.Tech/B.Pharmacy/Diploma), Branch (CSE/Civil/Mechanical/etc.), Year (1-4), Semester (1-2)
+- Language selector with options: English, Telugu, Tenglish (Telugu written in English script), Hinglish, Urdu
+- Text input for questions
+- Optional: Voice input button (using speech recognition)
+
+2. DOCUMENT STORAGE STRUCTURE:
+Create a JSON-based metadata system with this structure:
+{
+  "courses": {
+    "btech": {
+      "cse": {
+        "year1": {
+          "sem1": {
+            "subjects": {
+              "python_programming": {
+                "syllabus_link": "google_drive_link_here",
+                "notes_link": "google_drive_link_here",
+                "topics": ["variables", "loops", "functions", "OOP"],
+                "embeddings_stored": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+3. RAG (RETRIEVAL AUGMENTED GENERATION) SYSTEM:
+- Use sentence-transformers/paraphrase-multilingual-mpnet-base-v2 for embeddings
+- ChromaDB for vector storage (local, no external DB needed)
+- When user asks a question:
+  a) Detect language
+  b) Find relevant subject based on their course selection
+  c) Search vector database for similar content
+  d) Return Google Drive link + generate explanation
+  e) Translate response to user's selected language
+
+4. MULTILINGUAL SUPPORT:
+- Use Google Translate API for English ↔ Telugu/Hindi/Urdu
+- For Tenglish/Hinglish: Keep as-is (no translation needed, it's already in English script)
+- Handle code-mixed text (e.g., "Python lo loops explain cheyandi" = "Explain loops in Python" in Tenglish)
+
+5. UI DESIGN (Gradio):
+Create a clean interface with:
+- Title: "🎓 JNTU EduAssist AI"
+- Top row: Language selector (radio buttons)
+- Second row: Course selectors (4 dropdowns)
+- Chat interface with user input box
+- Display: Answer + Google Drive link button
+- Optional: "Generate Practice Questions" button
+
+TECHNICAL REQUIREMENTS:
+
+1. Memory efficiency: Must run on 12GB RAM (use quantized models if needed)
+2. Fast inference: Response time < 3 seconds
+3. Offline capability: Use local models where possible (except Google Translate)
+4. Error handling: Graceful fallbacks if translation fails
+5. Caching: Cache embeddings to avoid recomputation
+
+IMPLEMENTATION STEPS:
+
+Phase 1 (MVP):
+- Build basic UI with course selection
+- Implement simple keyword matching (no ML yet)
+- Return hardcoded Google Drive links based on subject selection
+- Add basic Q&A for ONE subject (e.g., Python Programming)
+- English language only
+
+Phase 2:
+- Add ChromaDB vector storage
+- Implement semantic search with embeddings
+- Add 5-10 subjects across different branches
+- Add multilingual support (translation)
+
+Phase 3:
+- Add voice input (speech-to-text)
+- Add practice question generator
+- Scale to all subjects, branches, years
+- Deploy with Gradio share link
+
+EXAMPLE USER FLOW:
+1. User selects: B.Tech → CSE → Year 1 → Sem 1 → Telugu language
+2. User types: "loops gurinchi cheppandi" (Tell me about loops)
+3. System:
+   - Detects Telugu input
+   - Identifies subject: Python Programming (based on course selection)
+   - Searches vector DB for "loops" content
+   - Retrieves relevant chunks
+   - Generates explanation in Telugu
+   - Returns: Answer + Google Drive link to notes
+4. User sees: "లూప్స్ అంటే..." (Loops means...) + [📚 Notes Link]
+
+SAMPLE CODE STRUCTURE:
+```python
+# main.py
+import gradio as gr
+from sentence_transformers import SentenceTransformer
+import chromadb
+from googletrans import Translator
+
+# Load models
+embedder = SentenceTransformer('paraphrase-multilingual-mpnet-base-v2')
+db = chromadb.Client()
+translator = Translator()
+
+# Load course metadata
+import json
+with open('courses.json') as f:
+    courses = json.load(f)
+
+def handle_query(degree, branch, year, sem, language, question):
+    # 1. Get subject context
+    subject_data = courses[degree][branch][year][sem]
+    
+    # 2. Search vector DB
+    query_embedding = embedder.encode(question)
+    results = db.query(query_embedding, n_results=3)
+    
+    # 3. Generate answer
+    answer = generate_answer(results, question)
+    
+    # 4. Translate if needed
+    if language != 'english':
+        answer = translator.translate(answer, dest=language).text
+    
+    # 5. Get Google Drive link
+    drive_link = subject_data['notes_link']
+    
+    return answer, drive_link
+
+# Gradio interface
+demo = gr.Interface(...)
+demo.launch()
+```
+
+IMPORTANT CONSTRAINTS:
+- Budget: $0 (use free tiers only)
+- Deployment: Gradio share link or Hugging Face Spaces
+- Model size: < 1GB total
+- No authentication needed (public access)
+- Must work on Google Colab with T4 GPU
+
+DELIVERABLES:
+1. Full working code with requirements.txt
+2. courses.json template with sample data
+3. README with setup instructions
+4. Script to add new subjects/PDFs
+5. Gradio interface ready to run
+
+START WITH PHASE 1 MVP: Build the UI and basic course selection with hardcoded responses for ONE subject (Python Programming for B.Tech CSE Year 1). Make it work end-to-end before adding ML features.
+
+Focus on: Clean code, error handling, and extensibility. Comment the code well for future additions.
